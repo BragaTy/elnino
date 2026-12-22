@@ -1,6 +1,6 @@
 # ElNino
 
-A PS5 WebKit jailbreak chain for firmware **14.23**, by **BreadJS** & **Ascend**.
+A PS5 WebKit jailbreak chain for firmware **14.23** and **14.22**, by **BreadJS** & **Ascend**.
 
 Open the page in the PS5 browser and the chain runs automatically — all output
 shows live in the on-screen **Logs** panel. It runs on any plain static/HTTPS
@@ -22,7 +22,7 @@ served at the site root.
 | Firmware | Status |
 | :------: | :----- |
 | 14.23    | 🟢 Supported |
-| 14.22    | 🔴 Not yet — coming very soon |
+| 14.22    | 🟢 Supported |
 | 14.20    | 🔴 Not yet — coming very soon |
 | 14.10    | 🔴 Not yet — coming very soon |
 | 14.00    | 🔴 Not yet — coming very soon |
