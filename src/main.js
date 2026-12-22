@@ -66,10 +66,25 @@ async function main() {
 
   version.init();
 
+  await load_script('src/firmware/supported.js');
+
   if (version.console !== 5) throw new Error(`Unsupported console ${version.console}`);
-  if (FW_VERSION !== '14.23') {
-    throw new Error(`Unsupported firmware ${FW_VERSION}; this isolated trial targets PS5 firmware 14.23 only`);
+
+  // Autodetect firmware, show it under the brand, and gate on the supported list.
+  const fw_supported =
+    typeof SUPPORTED_FIRMWARES !== 'undefined' && SUPPORTED_FIRMWARES.indexOf(FW_VERSION) !== -1;
+  show_firmware(FW_VERSION, fw_supported);
+
+  if (!fw_supported) {
+    const list =
+      typeof SUPPORTED_FIRMWARES !== 'undefined' ? SUPPORTED_FIRMWARES.join(', ') : '(none)';
+    logger.info(`Firmware ${FW_VERSION} is not supported by ElNino.`);
+    logger.info(`Supported firmwares: ${list}.`);
+    set_status('Unsupported firmware');
+    return;
   }
+
+  logger.info(`Detected PS5 firmware ${FW_VERSION} — supported.`);
 
   await load_script(`src/firmware/offsets/${FW_VERSION}.js`);
   if (typeof OFFSETS === 'undefined' || OFFSETS.firmware !== FW_VERSION) {
@@ -105,6 +120,28 @@ async function main() {
   }
 
   logger.info(`pid = ${result.verdict}`);
+}
+//#endregion
+
+//#region Firmware UI
+// Shows the autodetected firmware under the brand line and colours it by support.
+function show_firmware(fw, supported) {
+  try {
+    const el = document.getElementById('fw-detect');
+    if (!el) return;
+    el.textContent = `PS5 firmware ${fw} — ${supported ? 'supported' : 'not supported'}`;
+    el.classList.remove('fw-ok', 'fw-bad');
+    el.classList.add(supported ? 'fw-ok' : 'fw-bad');
+    el.hidden = false;
+  } catch (ignore) {}
+}
+
+// Updates the console status pill (e.g. "Ready" -> "Unsupported firmware").
+function set_status(text) {
+  try {
+    const t = document.getElementById('status-text');
+    if (t) t.textContent = text;
+  } catch (ignore) {}
 }
 //#endregion
 

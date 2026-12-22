@@ -113,6 +113,17 @@ h1 {
 .creators { margin: 0; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .creators strong { color: var(--blue-bright); font-weight: 650; }
 
+/* Autodetected firmware badge, shown under the creators line. */
+.fw-detect {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+  color: var(--muted);
+}
+.fw-detect.fw-ok { color: #67e8a0; }
+.fw-detect.fw-bad { color: #f0776c; }
+
 .credits-area {
   display: flex;
   align-items: center;
