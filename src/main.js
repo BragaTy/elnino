@@ -119,6 +119,7 @@ async function main() {
     return;
   }
 
+  show_success();
   logger.info(`pid = ${result.verdict}`);
 }
 //#endregion
@@ -141,6 +142,20 @@ function set_status(text) {
   try {
     const t = document.getElementById('status-text');
     if (t) t.textContent = text;
+  } catch (ignore) {}
+}
+
+// Shown once when the chain succeeds: a success banner at the bottom (the green
+// twin of the red restart banner) telling the user the jailbreak is done.
+function show_success() {
+  try {
+    const el = document.getElementById('success-banner');
+    if (el) {
+      el.innerHTML =
+        '\uD83C\uDFC4 <strong>Jailbreak complete!</strong> ElNino rode the wave all the way in &mdash; your PS5 is yours now. Go have some fun. \uD83E\uDD19';
+      el.hidden = false;
+    }
+    set_status('Jailbroken');
   } catch (ignore) {}
 }
 //#endregion
