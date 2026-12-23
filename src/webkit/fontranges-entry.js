@@ -13,7 +13,7 @@ const FR_MAX_CYCLES = 256;
 // FR_BSS_OFF: the 14.22 value was verified working on 14.00 (ZERO-RUN found,
 // full chain completed), so it stays shared.
 const FR_FW = (typeof impl !== 'undefined' && 'firmware' in impl) ? String(impl.firmware) : '14.22';
-const FR_IS_1400 = FR_FW === '14.00';
+const FR_IS_1400 = FR_FW === '14.00' || FR_FW === '14.10';
 const FR_V_RVA = FR_IS_1400 ? 0x03180c10 : 0x071a08f0;
 const FR_BSS_OFF = 0x200100; // verified working on 14.00 as well
 const FR_CLIENT_VT_RVA = (typeof impl !== 'undefined' && 'wk_fake_client_vtable' in impl)
