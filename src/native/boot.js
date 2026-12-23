@@ -25,7 +25,6 @@ let stage_added = false;
 let graph_snapshot = null;
 let native_context = null;
 let restore_cf_clients = null;
-const NATIVE_EXECUTE = true;
 //#endregion
 
 //#region fixture
@@ -599,34 +598,6 @@ async function boot_native_stage(handoff) {
     }
 
     const targets = resolve_kernel(module);
-
-    if (!NATIVE_EXECUTE) {
-      // On 14.20 the FontFace client vtable slot 4 is the empty fontPropertyChanged at 0x4021750,
-      // not the 14.10 wk_ret (0x1750).
-      const client_slot4 = read_pointer(module + impl.wk_client_ap + 0x20, 'CLIENT_FONT_PROPERTY_CHANGED');
-      const expect_slot4 = module + impl.wk_client_font_property_changed;
-      if (client_slot4 !== expect_slot4) {
-        beacon(
-          'CLIENT-SLOT4',
-          `slot4=0x${hex64(client_slot4)}|rva=0x${hex64(client_slot4 - module)}|expect=0x${hex64(expect_slot4)}`,
-        );
-        throw new Error('CLIENT_RET_MISMATCH');
-      }
-
-      const fake_vtable = read_memory(module + impl.wk_fake_client_vtable, 64, 'FAKE_CLIENT_VTABLE');
-      const fake_slots = [];
-      for (let slot = 0; slot < 8; slot++) {
-        const value = read_qword(fake_vtable, slot * 8);
-        fake_slots.push('0x' + hex64(value));
-        if (value <= module || value >= module + TEXT_END) throw new Error('FAKE_CLIENT_SLOT_' + slot);
-      }
-      beacon(
-        'NATIVE_READ_ONLY',
-        `module=0x${hex64(module)}|clientAP=0x${hex64(module + impl.wk_client_ap)}|fakeAP=0x${hex64(module + impl.wk_fake_client_vtable)}|functionAP=0x${hex64(targets.ap)}|capture=0x${hex64(targets.capture_target)}|pivot=0x${hex64(targets.pivot_target)}|slots=${fake_slots.join(',')}`,
-      );
-      verdict('READ_ONLY_OK', 'pass');
-      return;
-    }
 
     const capture_target = targets.capture_target;
 
