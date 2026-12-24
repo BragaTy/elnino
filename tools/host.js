@@ -23,27 +23,59 @@ const options = {
 };
 const { values: args } = parseArgs({ options, allowPositionals: false });
 
-// Pick the first non-loopback IPv4 when --ip is omitted, so the usual LAN case
-// needs no hand-copied address.
+// Pick the IPv4 the PC actually uses for the LAN when --ip is omitted.
+//
+// The naive "first non-loopback IPv4" scan is wrong on machines with a VPN or
+// virtual adapter: Radmin VPN / Tailscale / VirtualBox interfaces are listed
+// first and the PS5 cannot reach them. Asking the OS which source address it
+// would use to reach the Internet (the default-route interface) gives the real
+// LAN address; the interface scan stays as a fallback.
+const VIRTUAL_IFACE = /vpn|tailscale|zerotier|hamachi|radmin|virtualbox|vmware|hyper-v|vethernet|wsl|docker|loopback|tunnel|tap|tun/i;
+
 function detect_ip() {
+  try {
+    // No packet is sent: connect() on a UDP socket only does a route lookup.
+    const probe = require('dgram').createSocket('udp4');
+    let found = null;
+    try {
+      probe.connect(80, '8.8.8.8');
+      const addr = probe.address();
+      if (addr && addr.address) found = addr.address;
+    } catch (ignore_probe) {}
+    try { probe.close(); } catch (ignore_close) {}
+    if (found) return { ip: found, source: 'default route' };
+  } catch (ignore_udp) {}
+
   const interfaces = os.networkInterfaces();
+  let fallback = null;
+  for (const name of Object.keys(interfaces)) {
+    if (VIRTUAL_IFACE.test(name)) continue;
+    for (const entry of interfaces[name] || []) {
+      if (entry && entry.family === 'IPv4' && !entry.internal) {
+        if (!fallback) fallback = entry.address;
+      }
+    }
+  }
+  if (fallback) return { ip: fallback, source: 'interface scan' };
+
   for (const name of Object.keys(interfaces)) {
     for (const entry of interfaces[name] || []) {
       if (entry && entry.family === 'IPv4' && !entry.internal) {
-        return entry.address;
+        return { ip: entry.address, source: 'interface scan (virtual adapter)' };
       }
     }
   }
   return null;
 }
 
-const ip = args.ip || detect_ip();
+const detected = args.ip ? { ip: args.ip, source: '--ip' } : detect_ip();
+const ip = detected && detected.ip;
 if (!ip) {
   console.error('missing --ip <host LAN address> (autodetect found no IPv4 interface)');
   process.exit(1);
 }
 if (!args.ip) {
-  console.log(`[host] --ip not given, using detected address ${ip}`);
+  console.log(`[host] --ip not given, using detected address ${ip} (${detected.source})`);
 }
 const root = path.resolve(args.root);
 const bind = args.bind || ip;
