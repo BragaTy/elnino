@@ -1,2 +1,3 @@
 .host-empty/
 certs/
+!tools/certs/localhost.pem
