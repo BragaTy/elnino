@@ -17,6 +17,11 @@ served at the site root.
 3. In that browser, go to **`https://breadjs.github.io/elnino/`**. The chain
    starts on its own — watch the Logs panel.
 
+Using a fork, or hosting it yourself on your LAN? See
+[`docs/HOSTING.md`](docs/HOSTING.md) — GitHub Pages setup, the local DNS+HTTPS
+host (`tools/host.js`) and why the PS5 always opens
+`https://manuals.playstation.net/document/<lang>/ps5/` first.
+
 ## Supported firmware
 
 | Firmware | Status |

@@ -2,7 +2,9 @@
 const dgram = require('dgram');
 const fs = require('fs');
 const https = require('https');
+const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { parseArgs } = require('util');
 
 const options = {
@@ -11,23 +13,46 @@ const options = {
   bind: { type: 'string' },
   port: { type: 'string', default: '443' },
   'dns-port': { type: 'string', default: '53' },
-  upstream: { type: 'string', default: '192.168.2.1' },
+  upstream: { type: 'string', default: '8.8.8.8' },
   cert: { type: 'string' },
   log: { type: 'string' },
+  // Where to send requests that do not resolve to a local file (302 instead of
+  // 404). Turns this host into DNS+HTTPS only: the PS5 loads the GitHub Pages
+  // copy while the certificate and DNS point at this machine.
+  redirect: { type: 'string' },
 };
 const { values: args } = parseArgs({ options, allowPositionals: false });
-if (!args.ip) {
-  console.error('missing --ip <host LAN address>');
+
+// Pick the first non-loopback IPv4 when --ip is omitted, so the usual LAN case
+// needs no hand-copied address.
+function detect_ip() {
+  const interfaces = os.networkInterfaces();
+  for (const name of Object.keys(interfaces)) {
+    for (const entry of interfaces[name] || []) {
+      if (entry && entry.family === 'IPv4' && !entry.internal) {
+        return entry.address;
+      }
+    }
+  }
+  return null;
+}
+
+const ip = args.ip || detect_ip();
+if (!ip) {
+  console.error('missing --ip <host LAN address> (autodetect found no IPv4 interface)');
   process.exit(1);
 }
+if (!args.ip) {
+  console.log(`[host] --ip not given, using detected address ${ip}`);
+}
 const root = path.resolve(args.root);
-const ip = args.ip;
 const bind = args.bind || ip;
 const port = Number(args.port);
 const dnsPort = Number(args['dns-port']);
 const upstream = args.upstream;
 const certPath = args.cert || path.join(root, 'certs', 'localhost.pem');
 const logFile = args.log || null;
+const redirect = args.redirect || null;
 
 const HOST_MATCH = 'manuals.playstation';
 const BLOCK_MATCHES = ['playstation', 'sonyentertainmentnetwork', 'scea'];
@@ -229,6 +254,41 @@ function resolveFile(pathname) {
   return null;
 }
 
+// The cert is read as key+cert from one PEM (hence the same path in -keyout and
+// -out). A missing file is generated on the fly so a fresh clone just works;
+// the SAN is required because the PS5 checks the host name it navigated to.
+function ensure_cert(file) {
+  if (fs.existsSync(file)) {
+    return;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  log(`cert ${file} missing, generating with openssl`);
+  const cmd = 'openssl';
+  const argv = [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+    '-keyout', file,
+    '-out', file,
+    '-days', '3650',
+    '-subj', '/CN=manuals.playstation.net',
+    '-addext', 'subjectAltName=DNS:manuals.playstation.net',
+  ];
+  try {
+    execFileSync(cmd, argv, { stdio: ['ignore', 'ignore', 'pipe'] });
+  } catch (error) {
+    const detail = error && error.stderr ? String(error.stderr).trim().split('\n').slice(-1)[0] : String(error);
+    console.error(`failed to generate cert ${file}: ${detail}`);
+    console.error(`run manually:\n  ${cmd} ${argv.join(' ')}`);
+    console.error('(openssl 1.1.1+ is needed for -addext; on older builds add -extensions instead)');
+    process.exit(1);
+  }
+  if (!fs.existsSync(file)) {
+    console.error(`failed to generate cert ${file}: openssl produced no output`);
+    process.exit(1);
+  }
+}
+
+ensure_cert(certPath);
+
 const server = https.createServer(
   { key: fs.readFileSync(certPath), cert: fs.readFileSync(certPath) },
   (req, res) => {
@@ -266,6 +326,14 @@ const server = https.createServer(
     }
     const file = resolveFile(pathname);
     if (!file) {
+      if (redirect) {
+        // DNS+HTTPS only mode: the local root has no such file, so hand the
+        // request to the real site (e.g. the GitHub Pages copy of ElNino).
+        log(`${req.method} ${pathname} 302 -> ${redirect}`);
+        res.writeHead(302, { 'Location': redirect, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
       log(`${req.method} ${pathname} 404`);
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('not found');
@@ -292,7 +360,7 @@ server.on('error', (error) => {
 });
 
 server.listen(port, bind, () => {
-  log(`https ${ip}:${port} root=${root}`);
+  log(`https ${ip}:${port} root=${root}${redirect ? ` redirect=${redirect}` : ''}`);
 });
 
 const udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });

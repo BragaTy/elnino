@@ -8,7 +8,13 @@ window.onerror = function (message, source, line, column, error) {
     msg += `\n@${source}:${line}:${column}`;
   }
 
-  logger.error(msg);
+  // logger only exists once src/core.js has run: an early failure (core.js
+  // itself not loading) must still reach the auto-retry below.
+  try {
+    logger.error(msg);
+  } catch (ignore_log) {}
+
+  auto_retry('uncaught error');
   return true;
 };
 
@@ -21,8 +27,116 @@ window.onunhandledrejection = function (event) {
     msg += `\n${err.stack}`;
   }
 
-  logger.error(msg);
+  try {
+    logger.error(msg);
+  } catch (ignore_log) {}
+
+  auto_retry('unhandled rejection');
 };
+//#endregion
+
+//#region Auto-retry
+// The chain is timing/heap sensitive: most failures are intermittent and a plain
+// reload of the same page succeeds. sessionStorage holds the attempt counter so
+// it survives the reload but resets when the User's Guide opens a fresh session
+// (a new launch of the browser gets a full budget again).
+const AUTO_RETRY_KEY = 'elnino_autoretry_v1';
+const AUTO_RETRY_MAX = 2; // 2 reloads -> 3 attempts in total
+const AUTO_RETRY_DELAY_MS = 2500;
+const RESTART_BANNER_HTML =
+  '&#9888; Something failed &mdash; please <strong>restart your PS5</strong> and reload this page to try again.';
+
+let auto_retry_scheduled = false;
+
+// Attempts already spent in this session. Anything unreadable/unparseable is
+// treated as zero so a broken storage never blocks the retry.
+function auto_retry_state() {
+  try {
+    const raw = sessionStorage.getItem(AUTO_RETRY_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    const n = parsed && Number.isFinite(parsed.n) && parsed.n > 0 ? Math.floor(parsed.n) : 0;
+    return { n };
+  } catch (ignore_state) {
+    return { n: 0 };
+  }
+}
+
+// Called once the chain succeeded: the next run starts with a clean budget.
+function auto_retry_clear() {
+  try {
+    sessionStorage.removeItem(AUTO_RETRY_KEY);
+  } catch (ignore_clear) {}
+}
+
+function retry_banner(html) {
+  try {
+    const el = document.getElementById('restart-banner');
+    if (!el) return;
+    el.innerHTML = html;
+    el.hidden = false;
+  } catch (ignore_banner) {}
+}
+
+// Schedules at most one reload per page load. Returns true when a reload was
+// armed, false when the budget is spent (the original banner text then stays).
+function auto_retry(reason) {
+  if (auto_retry_scheduled) return false;
+
+  const next = auto_retry_state().n + 1;
+
+  if (next > AUTO_RETRY_MAX) {
+    retry_banner(RESTART_BANNER_HTML);
+    try {
+      logger.info(
+        `auto-retry budget spent (${AUTO_RETRY_MAX}/${AUTO_RETRY_MAX}); ` +
+          'clear cache from the PS5 recovery menu and power off for a few minutes'
+      );
+    } catch (ignore_log) {}
+    return false;
+  }
+
+  auto_retry_scheduled = true;
+  try {
+    sessionStorage.setItem(AUTO_RETRY_KEY, JSON.stringify({ n: next }));
+  } catch (ignore_set) {}
+
+  set_status(`Retry ${next}/${AUTO_RETRY_MAX}\u2026`);
+  retry_banner(`\u21BB Retrying automatically (${next}/${AUTO_RETRY_MAX})\u2026`);
+  try {
+    logger.info(
+      `auto-retry ${next}/${AUTO_RETRY_MAX} in ${AUTO_RETRY_DELAY_MS} ms` +
+        (reason ? ` \u2014 ${reason}` : '')
+    );
+  } catch (ignore_log) {}
+
+  setTimeout(() => {
+    try {
+      window.location.reload();
+    } catch (ignore_reload) {}
+  }, AUTO_RETRY_DELAY_MS);
+  return true;
+}
+
+// Short, actionable explanation for a failed verdict. The author's guidance is
+// "just try again", so the hint says so first and only then names the harder
+// remedies; the exact wording must stay short -- it is printed in the Logs panel.
+function verdict_hint(verdict) {
+  const v = String(verdict == null ? '' : verdict);
+
+  if (
+    /P12FD_ENTRY_MISS|SET_CLIENT_NOT_FOUND|NO_MPROTECT_ENTRY|no-observer-client|no-client|HANDOFF_WRAPPER_MISS|no-leak|no-OOB/i.test(
+      v
+    )
+  ) {
+    return 'intermittent timing/heap failure \u2014 retrying usually works; if it keeps failing clear cache from the PS5 recovery menu and power off for a few minutes';
+  }
+
+  if (/INCONCLUSIVE_TIMEOUT/i.test(v)) {
+    return 'the chain stalled; retrying';
+  }
+
+  return 'try again; if it persists clear cache in the recovery menu and power off for a few minutes';
+}
 //#endregion
 
 //#region Loader
@@ -131,10 +245,15 @@ async function main() {
 
   if (!result.ok) {
     logger.error(`verdict: ${result.verdict}`);
+    logger.info(`hint: ${verdict_hint(result.verdict)}`);
+    // Most of these verdicts are intermittent: reload the page automatically
+    // (bounded by AUTO_RETRY_MAX) instead of asking the user to do it by hand.
+    auto_retry(result.verdict);
     return;
   }
 
   show_success();
+  auto_retry_clear();
   logger.info(`pid = ${result.verdict}`);
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. Auto-load the Payload
@@ -197,4 +316,12 @@ function show_success() {
 }
 //#endregion
 
-main().catch((error) => logger.error((error && error.stack) || error));
+main().catch((error) => {
+  // core.js may itself have failed to load, so never assume logger exists here:
+  // a throw in this handler would hide the auto-retry.
+  try {
+    logger.error((error && error.stack) || error);
+    logger.info(`hint: ${verdict_hint(error && error.message)}`);
+  } catch (ignore_log) {}
+  auto_retry('bootstrap error');
+});

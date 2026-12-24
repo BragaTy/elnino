@@ -659,7 +659,12 @@ function fr_prepare() {
     fr_keep.push([]);
     fr_spray.push([]);
   }
-  while (font_sets.length < 3) font_sets.push(new FontFaceSet([]));
+  // The chain relies on constructing FontFaceSet directly, which only works on
+  // the PS5's WebKit: Chrome/desktop throws "TypeError: Illegal constructor".
+  // Degrade silently there so the page can still be opened for testing.
+  try {
+    while (font_sets.length < 3) font_sets.push(new FontFaceSet([]));
+  } catch (ignore_fontface) {}
 
   Object.defineProperty(FontFace.prototype, 'then', {
     configurable: true,
