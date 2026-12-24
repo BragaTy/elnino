@@ -21,6 +21,7 @@ served at the site root.
 
 | Firmware | Status |
 | :------: | :----- |
+| 14.42    | 🟢 Supported |
 | 14.40    | 🟢 Supported |
 | 14.23    | 🟢 Supported |
 | 14.22    | 🟢 Supported |
