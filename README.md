@@ -1,6 +1,6 @@
-# ElNino
+# BRAGATECH
 
-A PS5 WebKit jailbreak chain for firmware **14.23**, **14.22**, **14.20**, **14.10** and **14.00**, by **BreadJS**, **Ascend** & **GK1899**.
+A PS5 WebKit jailbreak chain for firmware **14.42**, **14.40**, **14.23**, **14.22**, **14.20**, **14.10** and **14.00**, built on **ElNino** by **BreadJS**, **Ascend** & **GK1899**.
 
 Open the page in the PS5 browser and the chain runs automatically — all output
 shows live in the on-screen **Logs** panel. It runs on any plain static/HTTPS
@@ -10,12 +10,15 @@ served at the site root.
 ## How to use
 
 1. On your PS5, go to **Settings → Network → Set Up Internet Connection**, edit
-   your connection, and set the **Primary DNS** to **`45.56.67.85`**. Leave the
-   **Secondary DNS** empty.
+   your connection, and set the **Primary DNS** to **`45.56.67.85`** (or the
+   newer `151.80.59.238`). Leave the **Secondary DNS** empty.
 2. Open the **User's Guide** from Settings — with the DNS set, this opens the
    browser.
-3. In that browser, go to **`https://breadjs.github.io/elnino/`**. The chain
+3. In that browser, go to **`https://bragaty.github.io/elnino/`**. The chain
    starts on its own — watch the Logs panel.
+4. When it finishes, the bundled `elfldr.elf` autoloads the **Payload Manager
+   v0.6.6** (`http://<PS5-IP>:8084`). Copy **kstuff** to a USB drive at
+   `pldmgr/kstuff.elf` — the Payload Manager finds it there.
 
 Using a fork, or hosting it yourself on your LAN? See
 [`docs/HOSTING.md`](docs/HOSTING.md) — GitHub Pages setup, the local DNS+HTTPS

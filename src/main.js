@@ -207,7 +207,7 @@ async function main() {
   if (!fw_supported) {
     const list =
       typeof SUPPORTED_FIRMWARES !== 'undefined' ? SUPPORTED_FIRMWARES.join(', ') : '(none)';
-    logger.info(`Firmware ${FW_VERSION} is not supported by ElNino.`);
+    logger.info(`Firmware ${FW_VERSION} is not supported by BRAGATECH.`);
     logger.info(`Supported firmwares: ${list}.`);
     set_status('Unsupported firmware');
     return;
@@ -257,13 +257,13 @@ async function main() {
   logger.info(`pid = ${result.verdict}`);
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. The bundled elfldr.elf
-  // has an autoload thread: ~6 s after the socket server binds it fetches
-  // kstuff (45 s install window) and then the Payload Manager v0.6.6, so no
-  // page navigation is needed. (nexHEN v1.50 was tried instead and did not
-  // load on 14.42 - neither it nor kstuff came up.)
+  // has an autoload thread: ~6 s after the socket server binds it fetches the
+  // Payload Manager v0.6.6, so no page navigation is needed. kstuff is not
+  // fetched here - it is loaded from a USB drive (pldmgr picks it up from
+  // /mnt/usb0/pldmgr).
   logger.info('');
-  logger.info('=== Jailbreak complete — elfldr is autoloading kstuff, then Payload Manager v0.6.6 ===');
-  logger.info('Payload Manager web UI: http://<PS5-IP>:8084');
+  logger.info('=== Jailbreak complete — elfldr is autoloading Payload Manager v0.6.6 ===');
+  logger.info('Payload Manager web UI: http://<PS5-IP>:8084 (kstuff: from USB)');
 }
 //#endregion
 
@@ -295,7 +295,7 @@ function show_success() {
     const el = document.getElementById('success-banner');
     if (el) {
       el.innerHTML =
-        '&#x1F3C4 <strong>Jailbreak complete!</strong> ElNino rode the wave all the way in &mdash; kstuff + Payload Manager v0.6.6 are loading now. Payload Manager: <code>http://PS5-IP:8084</code> &#x1F919;';
+        '&#x1F3C4 <strong>Jailbreak complete!</strong> BRAGATECH rode the wave all the way in &mdash; Payload Manager v0.6.6 is loading now. Payload Manager: <code>http://PS5-IP:8084</code> &#x1F919;';
       el.hidden = false;
     }
     set_status('Jailbroken');
