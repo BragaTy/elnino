@@ -258,11 +258,12 @@ async function main() {
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. The bundled elfldr.elf
   // has an autoload thread: ~6 s after the socket server binds it fetches
-  // kstuff (45 s install window) and then the Payload Manager, so no page
-  // navigation is needed -- and a second ?uri= load would spawn pldmgr twice.
+  // nexHEN v1.50 and spawns it. nexHEN bundles kstuff-ng itself (14.00-14.42)
+  // plus a native toolbox, so no separate kstuff/pldmgr load is done here and
+  // no page navigation is needed.
   logger.info('');
-  logger.info('=== Jailbreak complete — elfldr is autoloading kstuff, then Payload Manager v0.6.6 ===');
-  logger.info('Payload Manager web UI: http://<PS5-IP>:8084');
+  logger.info('=== Jailbreak complete — elfldr is autoloading nexHEN v1.50 (kstuff included) ===');
+  logger.info('nexHEN toolbox: Settings > nexHEN Toolbox');
 }
 //#endregion
 
@@ -294,7 +295,7 @@ function show_success() {
     const el = document.getElementById('success-banner');
     if (el) {
       el.innerHTML =
-        '\uD83C\uDFC4 <strong>Jailbreak complete!</strong> ElNino rode the wave all the way in &mdash; your PS5 is yours now. Go have some fun. \uD83E\uDD19';
+        '&#x1F3C4 <strong>Jailbreak complete!</strong> ElNino rode the wave all the way in &mdash; nexHEN v1.50 is loading now (kstuff included). Open <strong>Settings &rarr; nexHEN Toolbox</strong>. &#x1F919;';
       el.hidden = false;
     }
     set_status('Jailbroken');
